@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG – Document Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Inter:wght@300;400;600;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --surface: #13151c;
+      --border: #1e2130;
+      --accent: #e8ff47;
+      --accent2: #47ffe8;
+      --muted: #464a5e;
+      --text: #dde1f0;
+      --text-dim: #7a7f96;
+      --user-bg: #1a1e2e;
+      --bot-bg: #111420;
+      --radius: 14px;
+      --font-mono: 'Courier New', monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      grid-template-rows: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ── */
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      /* Changed from border-left */
+      display: flex;
+      flex-direction: column;
+      padding: 28px 22px;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-label {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Upload zone */
+    .upload-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-family: 'Syne', sans-serif;
+    }
+
+    #drop-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+
+    #drop-zone:hover,
+    #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(232, 255, 71, .04);
+    }
+
+    #drop-zone .icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    #drop-zone p {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    #drop-zone strong {
+      color: var(--accent);
+    }
+
+    #file-input {
+      display: none;
+    }
+
+    /* Upload button */
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .btn:active {
+      transform: scale(.98);
+    }
+
+    .btn:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0b0c10;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: .88;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      border-color: var(--muted);
+      color: var(--text);
+    }
+
+    /* Status pill */
+    .status {
+      font-size: 12px;
+      border-radius: 6px;
+      padding: 8px 12px;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .status.show {
+      display: block;
+    }
+
+    .status.info {
+      background: rgba(71, 255, 232, .08);
+      color: var(--accent2);
+      border: 1px solid rgba(71, 255, 232, .2);
+    }
+
+    .status.ok {
+      background: rgba(232, 255, 71, .08);
+      color: var(--accent);
+      border: 1px solid rgba(232, 255, 71, .2);
+    }
+
+    .status.err {
+      background: rgba(255, 80, 80, .08);
+      color: #ff7070;
+      border: 1px solid rgba(255, 80, 80, .2);
+    }
+
+    /* Indexed info */
+    #index-info {
+      font-size: 12px;
+      color: var(--text-dim);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #index-info.show {
+      display: flex;
+    }
+
+    #index-info span {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #index-info b {
+      color: var(--accent);
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    .footer-note {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* ── MAIN CHAT ── */
+    main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      color: var(--text);
+    }
+
+    #status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background .3s;
+    }
+
+    #status-dot.ready {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    #status-dot.thinking {
+      background: var(--accent2);
+      box-shadow: 0 0 8px var(--accent2);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: .4;
+      }
+    }
+
+    /* Messages */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .message {
+      max-width: 72%;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      line-height: 1.65;
+      animation: fadeUp .25s ease both;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.user {
+      background: var(--user-bg);
+      border: 1px solid var(--border);
+      margin-left: auto;
+      /* Changed from margin-right */
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.bot {
+      background: var(--bot-bg);
+      border: 1px solid var(--border);
+      margin-right: auto;
+      /* Changed from margin-left */
+      border-bottom-left-radius: 4px;
+    }
+
+    .message .role {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      font-family: 'Syne', sans-serif;
+    }
+
+    .message.user .role {
+      color: var(--accent2);
+    }
+
+    .message.bot .role {
+      color: var(--accent);
+    }
+
+    /* Sources accordion */
+    .sources-wrap {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+
+    .sources-toggle {
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sources-toggle:hover {
+      color: var(--text);
+    }
+
+    .sources-toggle .arrow {
+      transition: transform .2s;
+    }
+
+    .sources-toggle.open .arrow {
+      transform: rotate(90deg);
+    }
+
+    .sources-list {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .sources-list.open {
+      display: flex;
+    }
+
+    .source-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    .source-chip .page-badge {
+      display: inline-block;
+      background: rgba(232, 255, 71, .12);
+      color: var(--accent);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 10px;
+      margin-bottom: 4px;
+    }
+
+    /* Thinking indicator */
+    .thinking-dots span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent2);
+      margin: 0 2px;
+      animation: bounce .9s infinite;
+    }
+
+    .thinking-dots span:nth-child(2) {
+      animation-delay: .15s;
+    }
+
+    .thinking-dots span:nth-child(3) {
+      animation-delay: .3s;
+    }
+
+    @keyframes bounce {
+
+      0%,
+      80%,
+      100% {
+        transform: translateY(0);
+        opacity: .5;
+      }
+
+      40% {
+        transform: translateY(-6px);
+        opacity: 1;
+      }
+    }
+
+    /* Empty state */
+    #empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--text-dim);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #empty-state .big-icon {
+      font-size: 52px;
+      opacity: .3;
+    }
+
+    #empty-state p {
+      max-width: 280px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* Input bar */
+    .input-bar {
+      padding: 16px 28px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    #question-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      transition: border-color .2s;
+      line-height: 1.5;
+    }
+
+    #question-input:focus {
+      border-color: var(--accent);
+    }
+
+    #question-input::placeholder {
+      color: var(--muted);
+    }
+
+    #send-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity .15s, transform .1s;
+      align-self: flex-end;
+    }
+
+    #send-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .doc-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .doc-chip .doc-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Mobile */
+    @media (max-width: 700px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        overflow: auto;
+      }
+
+      aside {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        height: auto;
+      }
+
+      main {
+        height: calc(100vh - 340px);
+        min-height: 400px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── SIDEBAR ── -->
+  <aside>
+    <div class="brand">
+      <span class="brand-label">DocRAG</span>
+      <span class="brand-sub">Powered by LangChain · GPT-4o</span>
+    </div>
+
+    <hr />
+
+    <div class="upload-section">
+      <p class="section-title">Upload Document</p>
+
+      <div id="drop-zone">
+        <span class="icon">📄</span>
+        <p>Drop a PDF here<br /><strong>or click to browse</strong></p>
+        <input type="file" id="file-input" accept=".pdf" />
+      </div>
+
+      <div id="file-name" style="font-size:12px;color:var(--text-dim);display:none;word-break:break-all;"></div>
+
+      <button class="btn btn-primary" id="upload-btn" disabled>Index Document</button>
+
+      <div class="status" id="upload-status"></div>
+    </div>
+
+    <hr />
+
+    <div class="upload-section">
+      <p class="section-title">Indexed Documents</p>
+      <div id="doc-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <div id="no-docs" style="font-size:12px;color:var(--muted);">No documents indexed yet.</div>
+      <div id="total-info"
+        style="display:none;font-size:12px;color:var(--text-dim);display:flex;justify-content:space-between;">
+        <span>Total chunks</span><b id="total-chunks" style="color:var(--accent);">0</b>
+      </div>
+      <button class="btn btn-ghost" id="reset-btn"
+        style="display:none;border-color:rgba(255,80,80,.3);color:#ff7070;margin-top:8px;">Reset Database</button>
+    </div>
+
+    <hr />
+
+    <button class="btn btn-ghost" id="clear-btn">Clear Chat</button>
+
+    <div class="spacer"></div>
+
+    <p class="footer-note">Files are uploaded to your local server<br />Your data is never shared with third parties</p>
+  </aside>
+
+  <!-- ── MAIN CHAT ── -->
+  <main>
+    <header>
+      <span class="header-title">Document Chat</span>
+      <div id="status-dot" title="Not ready"></div>
+    </header>
+
+    <div id="messages">
+      <div id="empty-state">
+        <div class="big-icon">💬</div>
+        <p>Upload a PDF from the sidebar, then start asking questions</p>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="question-input" placeholder="Ask a question about the document…" rows="1" disabled></textarea>
+      <button id="send-btn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0b0c10" stroke-width="2.5" stroke-linecap="round"
+          stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <script>
+    const API = 'http://localhost:3000';
+
+    // Elements
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileNameEl = document.getElementById('file-name');
+    const uploadBtn = document.getElementById('upload-btn');
+    const uploadStatus = document.getElementById('upload-status');
+    const docList = document.getElementById('doc-list');
+    const noDocs = document.getElementById('no-docs');
+    const totalInfo = document.getElementById('total-info');
+    const totalChunks = document.getElementById('total-chunks');
+    const resetBtn = document.getElementById('reset-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const messagesEl = document.getElementById('messages');
+    const emptyState = document.getElementById('empty-state');
+    const questionInput = document.getElementById('question-input');
+    const sendBtn = document.getElementById('send-btn');
+    const statusDot = document.getElementById('status-dot');
+
+    let selectedFile = null;
+    let indexed = false;
+    let totalChunkCount = 0;
+    let indexedDocs = [];
+
+    // ── Drag & Drop ──
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f && f.type === 'application/pdf') setFile(f);
+      else showStatus(uploadStatus, 'Only PDF files are accepted', 'err');
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    function setFile(f) {
+      selectedFile = f;
+      fileNameEl.style.display = 'block';
+      fileNameEl.textContent = f.name;
+      uploadBtn.disabled = false;
+      showStatus(uploadStatus, `Ready to upload — ${(f.size / 1024).toFixed(1)} KB`, 'info');
+    }
+
+    // ── Upload & Index ──
+    uploadBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!selectedFile) return;
+
+      uploadBtn.disabled = true;
+      showStatus(uploadStatus, 'Uploading and indexing…', 'info');
+
+      const form = new FormData();
+      form.append('file', selectedFile);
+
+      try {
+        const res = await fetch(`${API}/index`, { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+        indexedDocs.push({ name: selectedFile.name, pages: data.pages, chunks: data.chunks });
+        totalChunkCount += data.chunks;
+        renderDocList();
+
+        showStatus(uploadStatus, `Indexed ✓ — ${data.pages} pages, ${data.chunks} chunks added`, 'ok');
+        indexed = true;
+
+        selectedFile = null;
+        fileNameEl.style.display = 'none';
+        fileInput.value = '';
+        uploadBtn.disabled = true;
+
+        questionInput.disabled = false;
+        sendBtn.disabled = false;
+        statusDot.classList.add('ready');
+        statusDot.title = 'Ready to chat';
+
+        if (emptyState) emptyState.style.display = 'none';
+        addMessage('bot', `"${data.filename || indexedDocs.at(-1).name}" indexed successfully. ${indexedDocs.length > 1 ? `Total: ${indexedDocs.length} docs.` : 'You can now ask questions!'}`);
+
+      } catch (err) {
+        showStatus(uploadStatus, err.message, 'err');
+        uploadBtn.disabled = false;
+      }
+    });
+
+    function renderDocList() {
+      docList.innerHTML = '';
+      if (indexedDocs.length === 0) {
+        noDocs.style.display = 'block';
+        totalInfo.style.display = 'none';
+        resetBtn.style.display = 'none';
+        return;
+      }
+      noDocs.style.display = 'none';
+      totalInfo.style.display = 'flex';
+      resetBtn.style.display = 'block';
+      totalChunks.textContent = totalChunkCount;
+
+      indexedDocs.forEach(doc => {
+        const chip = document.createElement('div');
+        chip.className = 'doc-chip';
+        chip.innerHTML = `
+        <span class="doc-name" title="${doc.name}">📄 ${doc.name}</span>
+        <span class="doc-meta" style="font-size:11px; color:var(--muted);">${doc.pages}p · ${doc.chunks}c</span>`;
+        docList.appendChild(chip);
+      });
+    }
+
+    resetBtn.addEventListener('click', async () => {
+      if (!confirm('Delete the entire vector database? This cannot be undone.')) return;
+      try {
+        const res = await fetch(`${API}/reset`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Reset failed');
+
+        indexedDocs = [];
+        totalChunkCount = 0;
+        indexed = false;
+        renderDocList();
+        showStatus(uploadStatus, 'Database cleared.', 'info');
+
+        questionInput.disabled = true;
+        sendBtn.disabled = true;
+        statusDot.className = '';
+        statusDot.title = 'Not ready';
+
+        addMessage('bot', 'Database has been reset. Upload a new document to continue.');
+      } catch (err) {
+        showStatus(uploadStatus, err.message, 'err');
+      }
+    });
+
+    // ── Chat Logic ──
+    questionInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
+    });
+
+    questionInput.addEventListener('input', () => {
+      questionInput.style.height = 'auto';
+      questionInput.style.height = Math.min(questionInput.scrollHeight, 140) + 'px';
+    });
+
+    sendBtn.addEventListener('click', sendQuestion);
+
+    async function sendQuestion() {
+      const q = questionInput.value.trim();
+      if (!q || sendBtn.disabled) return;
+
+      addMessage('user', q);
+      questionInput.value = '';
+      questionInput.style.height = 'auto';
+
+      sendBtn.disabled = true;
+      questionInput.disabled = true;
+      statusDot.className = 'thinking';
+
+      const thinkId = addThinking();
+
+      try {
+        const res = await fetch(`${API}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q }),
+        });
+        const data = await res.json();
+        removeThinking(thinkId);
+
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        addMessage('bot', data.answer, data.sources);
+
+      } catch (err) {
+        removeThinking(thinkId);
+        addMessage('bot', `⚠️ Error: ${err.message}`);
+      } finally {
+        sendBtn.disabled = false;
+        questionInput.disabled = false;
+        statusDot.className = 'ready';
+        questionInput.focus();
+      }
+    }
+
+    function addMessage(role, text, sources) {
+      if (emptyState) emptyState.style.display = 'none';
+
+      const wrap = document.createElement('div');
+      wrap.className = `message ${role}`;
+
+      const roleLabel = document.createElement('div');
+      roleLabel.className = 'role';
+      roleLabel.textContent = role === 'user' ? 'You' : 'Assistant';
+
+      const body = document.createElement('div');
+      body.className = 'body';
+      body.textContent = text;
+
+      wrap.appendChild(roleLabel);
+      wrap.appendChild(body);
+
+      if (sources && sources.length) {
+        const sw = document.createElement('div');
+        sw.className = 'sources-wrap';
+        const toggle = document.createElement('div');
+        toggle.className = 'sources-toggle';
+        toggle.innerHTML = `<span class="arrow">▶</span> Sources (${sources.length})`;
+        const list = document.createElement('div');
+        list.className = 'sources-list';
+
+        sources.forEach(s => {
+          const chip = document.createElement('div');
+          chip.className = 'source-chip';
+          chip.innerHTML = s.page
+            ? `<span class="page-badge">Page ${s.page}</span><br/>${s.snippet}...`
+            : `${s.snippet}...`;
+          list.appendChild(chip);
+        });
+
+        toggle.addEventListener('click', () => {
+          toggle.classList.toggle('open');
+          list.classList.toggle('open');
+        });
+        sw.appendChild(toggle);
+        sw.appendChild(list);
+        wrap.appendChild(sw);
+      }
+
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return wrap;
+    }
+
+    function addThinking() {
+      const id = 'think-' + Date.now();
+      const wrap = document.createElement('div');
+      wrap.className = 'message bot';
+      wrap.id = id;
+      wrap.innerHTML = `<div class="role">Assistant</div><div class="thinking-dots"><span></span><span></span><span></span></div>`;
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return id;
+    }
+
+    function removeThinking(id) {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    }
+
+    clearBtn.addEventListener('click', () => {
+      messagesEl.innerHTML = '';
+      if (!indexed) {
+        messagesEl.appendChild(emptyState);
+        emptyState.style.display = 'flex';
+      }
+    });
+
+    function showStatus(el, msg, type) {
+      el.textContent = msg;
+      el.className = `status show ${type}`;
+    }
+
+    renderDocList();
+  </script>
+</body>
+
+</html>
